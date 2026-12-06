@@ -1,0 +1,9 @@
+../Core/Src/vl53l1_platform.c:23:8:VL53L1_WriteMulti	2
+../Core/Src/vl53l1_platform.c:34:8:VL53L1_ReadMulti	2
+../Core/Src/vl53l1_platform.c:45:8:VL53L1_WrByte	1
+../Core/Src/vl53l1_platform.c:52:8:VL53L1_WrWord	1
+../Core/Src/vl53l1_platform.c:62:8:VL53L1_WrDWord	1
+../Core/Src/vl53l1_platform.c:71:8:VL53L1_RdByte	1
+../Core/Src/vl53l1_platform.c:79:8:VL53L1_RdWord	2
+../Core/Src/vl53l1_platform.c:93:8:VL53L1_RdDWord	2
+../Core/Src/vl53l1_platform.c:107:8:VL53L1_WaitMs	1

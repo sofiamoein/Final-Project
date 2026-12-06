@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include "VL53L1X_api.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -47,7 +48,11 @@ I2C_HandleTypeDef hi2c1;
 UART_HandleTypeDef hlpuart1;
 
 /* USER CODE BEGIN PV */
-
+uint16_t dev = 0x52;            // (0x29 << 1) for hal address
+uint16_t distance_mm = 0;
+uint8_t  range_status = 0;
+uint16_t sensor_id = 0;
+int8_t   api_status = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -103,30 +108,47 @@ int main(void)
   MX_I2C1_Init();
   MX_LPUART1_UART_Init();
   /* USER CODE BEGIN 2 */
-  printf("\r\nHello from Nucleo-L4R5Z1-P!\n\r");
+  uint8_t boot = 0;
+  uint8_t ready = 0;
 
-  uint8_t who_am_i;
-  uint8_t who_am_i_m;
-  // 0x19 == 00011001 ADD shift by 1 for R/W
-  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x0f, I2C_MEMADD_SIZE_8BIT, &who_am_i, 1, HAL_MAX_DELAY);
-  printf("Who am I = 0x%02X \n\r", who_am_i);
+  // Confirm the sensor answers on the bus before doing anything else
+  if (HAL_I2C_IsDeviceReady(&hi2c1, dev, 3, 100) != HAL_OK) {
+      Error_Handler();            // no ACK: check wiring and power
+  }
 
-  // 0x1E == 00011110 ADD for mag shift by 1 for R/W
-  // Addr 4f from data sheet Who_am_I_M
-  HAL_I2C_Mem_Read(&hi2c1, (0x1E << 1), 0x4f, I2C_MEMADD_SIZE_8BIT, &who_am_i_m, 1, HAL_MAX_DELAY);
-  printf("Who am I -- Mag = 0x0%02X \n\r", who_am_i_m);
+  // Wait for the sensor firmware to finish booting (returns immediately if already booted)
+  while (!boot) {
+      VL53L1X_BootState(dev, &boot);
+      HAL_Delay(2);
+  }
 
-  // 0x29 should be address for Vl531X, trusting online address finding for mem address
-  uint8_t who_am_i_tof[2] = {0};
-  HAL_I2C_Mem_Read(&hi2c1, (0x29 << 1), 0x010f, I2C_MEMADD_SIZE_16BIT, who_am_i_tof, 2, HAL_MAX_DELAY);
+  api_status = VL53L1X_GetSensorId(dev, &sensor_id);   // expect 0xEACC
 
-  printf("Who am I -- TOF = 0x0%02X \n\r", ((uint16_t)who_am_i_tof[0] << 8) | who_am_i_tof[1]);
+  printf("0x%04X \r\n", sensor_id);
+
+  if (api_status != 0 || sensor_id != 0xEACC) {
+      Error_Handler();
+  }
+
+  VL53L1X_SensorInit(dev);
+  VL53L1X_SetDistanceMode(dev, 1);          // 1 = short mode
+  VL53L1X_SetTimingBudgetInMs(dev, 50);
+  VL53L1X_SetInterMeasurementInMs(dev, 50);
+  VL53L1X_StartRanging(dev);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	  VL53L1X_CheckForDataReady(dev, &ready);
+	  if (ready) {
+		  VL53L1X_GetRangeStatus(dev, &range_status);
+		  VL53L1X_GetDistance(dev, &distance_mm);
+		  VL53L1X_ClearInterrupt(dev);      // required, or no further measurements
+		  printf("Distance = %u, Status = %u \r\n", distance_mm, range_status);
+	  }
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
