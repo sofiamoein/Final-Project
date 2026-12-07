@@ -23,6 +23,7 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include "VL53L1X_api.h"
+#include <math.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -32,6 +33,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define TOF_ADD 0x52 // (0x29 << 1) for device address
+#define NSAMP 64  // number of samples used to generate each waveform
 
 /* USER CODE END PD */
 
@@ -42,29 +45,37 @@
 
 /* Private variables ---------------------------------------------------------*/
 DAC_HandleTypeDef hdac1;
+DMA_HandleTypeDef hdma_dac1_ch1;
 
 I2C_HandleTypeDef hi2c1;
 
 UART_HandleTypeDef hlpuart1;
 
+TIM_HandleTypeDef htim6;
+
 /* USER CODE BEGIN PV */
-uint16_t tof_dev = 0x52;            // (0x29 << 1) for hal address
-uint16_t distance_mm = 0;
-uint8_t  range_status = 0;
+uint32_t sinWave[NSAMP]; // sin wave ram
+uint32_t triWave[NSAMP]; // triangle wave ram
+uint32_t sawWave[NSAMP]; // sawtooth wave ram
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
+static void MX_DMA_Init(void);
 static void MX_DAC1_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_LPUART1_UART_Init(void);
+static void MX_TIM6_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+const float CMaj[] = {261.63f, 293.66f, 329.63f, 349.23f, 392.00f, 440.00f, 493.88f, 523.25f};
+
 
 int __io_putchar(int ch) {
 	  HAL_UART_Transmit(&hlpuart1, (uint8_t *)&ch, 1, 10);
@@ -114,6 +125,49 @@ uint8_t getDistance(uint16_t dev, uint16_t *distance) {
 	return valid;
 }
 
+void changeNote(float frequency) {
+	// rearrange and ignore one of PSC or ARR
+	// fsine = ftrgo / nsamp; ftrgo = fclk / ((psc+1)(arr+1));
+	// nsamp = 512, ftimer = 32MHz ----> fsine = 32MHZ / ((PSC + 1)(ARR + 1)) / (512)
+	// Set PSC to 0 in MX or using macro, then solve for ARR
+	// ARR = 32MHZ / (fsine * nsamp) - 1
+	uint32_t arr = (uint32_t) (roundf(32000000.0f / (frequency * NSAMP)) - 1.0f);
+
+	// see drivers/stm332/inc./stm32..._hal_tim.h for macros ;)
+	__HAL_TIM_SET_AUTORELOAD(&htim6, arr);
+
+}
+
+void generateSin(uint32_t *buf, uint32_t nsamp) {
+	// clipping at 0 every peak?
+
+	for (int i = 0; i < nsamp; i++) {
+		buf[i] = (uint32_t) ((sin(i * 2 * M_PI / nsamp) + 1.0f) * (4095.0f / 2.0f));
+	}
+}
+
+void startDAC() {
+	HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, sinWave, NSAMP, DAC_ALIGN_12B_R);
+	HAL_TIM_Base_Start(&htim6);
+}
+
+void calculateChangeNote(uint16_t *distance) {
+	// distances should be bucketed into around groups of 4cm. i.e. 40mm
+	uint16_t temp_dist = *distance;
+
+	uint8_t idx = temp_dist / 40; // 4cm
+
+	if (idx >= 8){
+		HAL_TIM_Base_Stop(&htim6);
+	}
+
+	printf("notefreq = %f\r\n", CMaj[idx]);
+	changeNote(CMaj[idx]);
+	HAL_TIM_Base_Start(&htim6);
+
+
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -124,7 +178,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+	generateSin(sinWave, 64);
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -145,23 +199,31 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_DAC1_Init();
   MX_I2C1_Init();
   MX_LPUART1_UART_Init();
+  MX_TIM6_Init();
   /* USER CODE BEGIN 2 */
-  initVL53L1X(tof_dev, 20);
 
+  // initialize what is necessities
+  initVL53L1X(TOF_ADD, 20);
+  startDAC();
+
+
+  //float key = CMaj;
   uint16_t distance = 0;
   /* USER CODE END 2 */
-
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  if (getDistance(tof_dev, &distance)) {
-		  printf("Distance = %u\r\n", distance);
-
+	  if (getDistance(TOF_ADD, &distance)) {
+		 // printf("Distance = %u\r\n", distance);
 	  }
+	  // default scale is CMaj
+	  calculateChangeNote(&distance);
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -191,7 +253,7 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_MSI;
   RCC_OscInitStruct.MSIState = RCC_MSI_ON;
   RCC_OscInitStruct.MSICalibrationValue = 0;
-  RCC_OscInitStruct.MSIClockRange = RCC_MSIRANGE_6;
+  RCC_OscInitStruct.MSIClockRange = RCC_MSIRANGE_10;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
@@ -207,7 +269,7 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
   {
     Error_Handler();
   }
@@ -242,7 +304,7 @@ static void MX_DAC1_Init(void)
   /** DAC channel OUT1 config
   */
   sConfig.DAC_SampleAndHold = DAC_SAMPLEANDHOLD_DISABLE;
-  sConfig.DAC_Trigger = DAC_TRIGGER_NONE;
+  sConfig.DAC_Trigger = DAC_TRIGGER_T6_TRGO;
   sConfig.DAC_HighFrequency = DAC_HIGH_FREQUENCY_INTERFACE_MODE_DISABLE;
   sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
   sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_DISABLE;
@@ -273,7 +335,7 @@ static void MX_I2C1_Init(void)
 
   /* USER CODE END I2C1_Init 1 */
   hi2c1.Instance = I2C1;
-  hi2c1.Init.Timing = 0x00100D14;
+  hi2c1.Init.Timing = 0x00B07CB4;
   hi2c1.Init.OwnAddress1 = 0;
   hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
   hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
@@ -350,6 +412,61 @@ static void MX_LPUART1_UART_Init(void)
   /* USER CODE BEGIN LPUART1_Init 2 */
 
   /* USER CODE END LPUART1_Init 2 */
+
+}
+
+/**
+  * @brief TIM6 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM6_Init(void)
+{
+
+  /* USER CODE BEGIN TIM6_Init 0 */
+
+  /* USER CODE END TIM6_Init 0 */
+
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+  /* USER CODE BEGIN TIM6_Init 1 */
+
+  /* USER CODE END TIM6_Init 1 */
+  htim6.Instance = TIM6;
+  htim6.Init.Prescaler = 0;
+  htim6.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim6.Init.Period = 238;
+  htim6.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+  if (HAL_TIM_Base_Init(&htim6) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_UPDATE;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim6, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM6_Init 2 */
+
+  /* USER CODE END TIM6_Init 2 */
+
+}
+
+/**
+  * Enable DMA controller clock
+  */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMAMUX1_CLK_ENABLE();
+  __HAL_RCC_DMA1_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA1_Channel1_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
 
 }
 
