@@ -48,11 +48,9 @@ I2C_HandleTypeDef hi2c1;
 UART_HandleTypeDef hlpuart1;
 
 /* USER CODE BEGIN PV */
-uint16_t dev = 0x52;            // (0x29 << 1) for hal address
+uint16_t tof_dev = 0x52;            // (0x29 << 1) for hal address
 uint16_t distance_mm = 0;
 uint8_t  range_status = 0;
-uint16_t sensor_id = 0;
-int8_t   api_status = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -72,6 +70,49 @@ int __io_putchar(int ch) {
 	  HAL_UART_Transmit(&hlpuart1, (uint8_t *)&ch, 1, 10);
 	  return ch;
   }
+
+void initVL53L1X(uint16_t dev, uint16_t TimingBudgetInMs) {
+	// Check Setup and initialize TOF sensor
+	// Timing Budget must be one of Predefined values = 15, 20, 33, 50, 100(default), 200, 500.
+	// probably choose 20
+	uint8_t boot = 0;
+
+	// Realistically Uneccessary. Only when first plugged in
+	while (!boot) {
+	  VL53L1X_BootState(dev, &boot);
+	  HAL_Delay(2);
+	}
+
+	VL53L1X_SensorInit(dev);
+	VL53L1X_SetDistanceMode(dev, 1);          // 1 = short mode
+	VL53L1X_SetTimingBudgetInMs(dev, TimingBudgetInMs);
+	VL53L1X_SetInterMeasurementInMs(dev, TimingBudgetInMs + 5);
+	VL53L1X_StartRanging(dev);
+
+}
+
+uint8_t getDistance(uint16_t dev, uint16_t *distance) {
+	// returns 1 if a valid distance was read, 0 otherwise
+	// Grabs one distance measurement
+	uint8_t 	ready 			= 0;
+	uint8_t 	range_status 	= 0;
+	uint16_t 	new_d 			= 0;
+	uint8_t 	valid 			= 0;
+
+	VL53L1X_CheckForDataReady(dev, &ready);
+	if (!ready) return 0;
+
+	VL53L1X_GetRangeStatus(dev, &range_status);
+	VL53L1X_GetDistance(dev, &new_d);
+	VL53L1X_ClearInterrupt(dev);      // required, or no further measurements
+
+	if (range_status == 0) {
+		*distance = new_d;
+		valid = 1;
+	}
+
+	return valid;
+}
 
 /* USER CODE END 0 */
 
@@ -108,47 +149,19 @@ int main(void)
   MX_I2C1_Init();
   MX_LPUART1_UART_Init();
   /* USER CODE BEGIN 2 */
-  uint8_t boot = 0;
-  uint8_t ready = 0;
+  initVL53L1X(tof_dev, 20);
 
-  // Confirm the sensor answers on the bus before doing anything else
-  if (HAL_I2C_IsDeviceReady(&hi2c1, dev, 3, 100) != HAL_OK) {
-      Error_Handler();            // no ACK: check wiring and power
-  }
-
-  // Wait for the sensor firmware to finish booting (returns immediately if already booted)
-  while (!boot) {
-      VL53L1X_BootState(dev, &boot);
-      HAL_Delay(2);
-  }
-
-  api_status = VL53L1X_GetSensorId(dev, &sensor_id);   // expect 0xEACC
-
-  printf("0x%04X \r\n", sensor_id);
-
-  if (api_status != 0 || sensor_id != 0xEACC) {
-      Error_Handler();
-  }
-
-  VL53L1X_SensorInit(dev);
-  VL53L1X_SetDistanceMode(dev, 1);          // 1 = short mode
-  VL53L1X_SetTimingBudgetInMs(dev, 50);
-  VL53L1X_SetInterMeasurementInMs(dev, 50);
-  VL53L1X_StartRanging(dev);
+  uint16_t distance = 0;
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  VL53L1X_CheckForDataReady(dev, &ready);
-	  if (ready) {
-		  VL53L1X_GetRangeStatus(dev, &range_status);
-		  VL53L1X_GetDistance(dev, &distance_mm);
-		  VL53L1X_ClearInterrupt(dev);      // required, or no further measurements
-		  printf("Distance = %u, Status = %u \r\n", distance_mm, range_status);
-	  }
+	  if (getDistance(tof_dev, &distance)) {
+		  printf("Distance = %u\r\n", distance);
 
+	  }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
