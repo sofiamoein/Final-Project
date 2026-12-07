@@ -20,6 +20,8 @@ typedef enum {
 void audioInit(void);                      // build wavetable, start DAC + timer
 void setAudioChordMode(uint8_t mode);		// set to play notes or chords
 void setMajorScale(MusicalKey_t key);		// set the key you are in
+void setWaveMode(uint8_t mode);				// Set ehich waveform we are using, sin, square, saw
+
 void playNote(float freq);               	// idx 0..7 in the scale, -1 = silence
 void playMajorTriad(float freq);
 void playMinorTriad(float freq);

@@ -64,6 +64,8 @@ static const ChordQuality_t majorScaleChords[8] = {
 
 static uint8_t chordMode = 0; // 0 play notes, 1 play chords
 
+static uint8_t waveMode = 0; // 0 sin, 1 square, 2 saw
+
 
 static const uint8_t majorIntervals[8] = {0, 2, 4, 5, 7, 9, 11, 12};
 
@@ -158,6 +160,14 @@ void setMajorScale(MusicalKey_t key) {
         currentScale[i] = root * semitoneMul[majorIntervals[i]];
     }
 }
+
+void setWaveMode(uint8_t mode) {
+	// mode = 0 is default --> sin
+	// mode 1 is square
+	// mode 2 is saw
+	waveMode = mode;
+}
+
 
 void setNote(int v, float freq) {
 	step[v] = (uint32_t)(freq * 4294967296.0f / DACFS);

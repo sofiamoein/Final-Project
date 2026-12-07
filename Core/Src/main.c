@@ -162,24 +162,24 @@ int main(void)
   // initialize what is necessities
   initVL53L1X(TOF_ADD, 20);
   //startDAC();
-  audioInit();
+  audioInit(); //  I wrote this ho ;)... Look at those sexy .c/.h files
   setAudioChordMode(1);
+
   int8_t lastIdx = -2;
 
-  //float key = CMaj;
   uint16_t distance = 0;
   /* USER CODE END 2 */
+
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
 	  if (getDistance(TOF_ADD, &distance)) {
-		 // printf("Distance = %u\r\n", distance);
 		int8_t idx = distance / 40;
 
-		if (idx != lastIdx) {
+		if (idx != lastIdx) { // i.e. dont waste time running the same code for the same sound
 			lastIdx = idx;
-			audio_playScaleIndex(idx);        // swap for audio_playNote(idx) to compare
+			audio_playScaleIndex(idx);
 		}
 	  }
 
