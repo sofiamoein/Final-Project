@@ -1,0 +1,16 @@
+../Core/Src/myaudio.c:84:6:buildSinTable	24	static
+../Core/Src/myaudio.c:91:6:buildSquareTable	4	static
+../Core/Src/myaudio.c:95:6:buildSawtoothTable	4	static
+../Core/Src/myaudio.c:99:6:buildTables	8	static
+../Core/Src/myaudio.c:110:6:fillBuffer	32	static
+../Core/Src/myaudio.c:128:6:HAL_DAC_ConvHalfCpltCallbackCh1	16	static
+../Core/Src/myaudio.c:131:6:HAL_DAC_ConvCpltCallbackCh1	16	static
+../Core/Src/myaudio.c:139:6:audioInit	16	static
+../Core/Src/myaudio.c:149:6:setAudioChordMode	16	static
+../Core/Src/myaudio.c:154:6:setMajorScale	24	static
+../Core/Src/myaudio.c:162:6:setNote	16	static
+../Core/Src/myaudio.c:166:6:playNote	16	static
+../Core/Src/myaudio.c:172:6:playMajorTriad	16	static
+../Core/Src/myaudio.c:178:6:playMinorTriad	16	static
+../Core/Src/myaudio.c:184:6:playDiminishedTriad	16	static
+../Core/Src/myaudio.c:190:6:audio_playScaleIndex	24	static

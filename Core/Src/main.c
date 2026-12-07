@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include "VL53L1X_api.h"
 #include <math.h>
+#include "myaudio.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -34,7 +35,6 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define TOF_ADD 0x52 // (0x29 << 1) for device address
-#define NSAMP 64  // number of samples used to generate each waveform
 
 /* USER CODE END PD */
 
@@ -54,9 +54,6 @@ UART_HandleTypeDef hlpuart1;
 TIM_HandleTypeDef htim6;
 
 /* USER CODE BEGIN PV */
-uint32_t sinWave[NSAMP]; // sin wave ram
-uint32_t triWave[NSAMP]; // triangle wave ram
-uint32_t sawWave[NSAMP]; // sawtooth wave ram
 
 /* USER CODE END PV */
 
@@ -74,7 +71,6 @@ static void MX_TIM6_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-const float CMaj[] = {261.63f, 293.66f, 329.63f, 349.23f, 392.00f, 440.00f, 493.88f, 523.25f};
 
 
 int __io_putchar(int ch) {
@@ -125,48 +121,6 @@ uint8_t getDistance(uint16_t dev, uint16_t *distance) {
 	return valid;
 }
 
-void changeNote(float frequency) {
-	// rearrange and ignore one of PSC or ARR
-	// fsine = ftrgo / nsamp; ftrgo = fclk / ((psc+1)(arr+1));
-	// nsamp = 512, ftimer = 32MHz ----> fsine = 32MHZ / ((PSC + 1)(ARR + 1)) / (512)
-	// Set PSC to 0 in MX or using macro, then solve for ARR
-	// ARR = 32MHZ / (fsine * nsamp) - 1
-	uint32_t arr = (uint32_t) (roundf(32000000.0f / (frequency * NSAMP)) - 1.0f);
-
-	// see drivers/stm332/inc./stm32..._hal_tim.h for macros ;)
-	__HAL_TIM_SET_AUTORELOAD(&htim6, arr);
-
-}
-
-void generateSin(uint32_t *buf, uint32_t nsamp) {
-	// clipping at 0 every peak?
-
-	for (int i = 0; i < nsamp; i++) {
-		buf[i] = (uint32_t) ((sin(i * 2 * M_PI / nsamp) + 1.0f) * (4095.0f / 2.0f));
-	}
-}
-
-void startDAC() {
-	HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, sinWave, NSAMP, DAC_ALIGN_12B_R);
-	HAL_TIM_Base_Start(&htim6);
-}
-
-void calculateChangeNote(uint16_t *distance) {
-	// distances should be bucketed into around groups of 4cm. i.e. 40mm
-	uint16_t temp_dist = *distance;
-
-	uint8_t idx = temp_dist / 40; // 4cm
-
-	if (idx >= 8){
-		HAL_TIM_Base_Stop(&htim6);
-	}
-
-	printf("notefreq = %f\r\n", CMaj[idx]);
-	changeNote(CMaj[idx]);
-	HAL_TIM_Base_Start(&htim6);
-
-
-}
 
 /* USER CODE END 0 */
 
@@ -178,7 +132,6 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-	generateSin(sinWave, 64);
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -208,8 +161,10 @@ int main(void)
 
   // initialize what is necessities
   initVL53L1X(TOF_ADD, 20);
-  startDAC();
-
+  //startDAC();
+  audioInit();
+  setAudioChordMode(1);
+  int8_t lastIdx = -2;
 
   //float key = CMaj;
   uint16_t distance = 0;
@@ -220,9 +175,16 @@ int main(void)
   {
 	  if (getDistance(TOF_ADD, &distance)) {
 		 // printf("Distance = %u\r\n", distance);
+		int8_t idx = distance / 40;
+
+		if (idx != lastIdx) {
+			lastIdx = idx;
+			audio_playScaleIndex(idx);        // swap for audio_playNote(idx) to compare
+		}
 	  }
+
 	  // default scale is CMaj
-	  calculateChangeNote(&distance);
+	  //calculateChangeNote(&distance);
 
     /* USER CODE END WHILE */
 
