@@ -9,7 +9,8 @@ extern TIM_HandleTypeDef htim6;
 #define BUFLEN 256	// Length of DMA Buffer
 #define TABLELEN 4096	// Size of Big Boy Sin Table for values
 #define NVOICES 3	// How many voices (i.e. notes) we want to play at once
-
+#define SQ_AMP 600 //We need 600 so that when we add the 3 chord together, the amplitude doesnt exceed 1800 (close to 2047 which is our upper limit)
+#define SAW_AMP 600
 //found online
 // reorded in circle of 5ths
 static const float rootNotes[NUM_KEYS] = {
@@ -76,7 +77,7 @@ static uint32_t squareTable[TABLELEN];	// Our Giant single Square Table
 static uint32_t sawTable[TABLELEN];		// Our Giant single Sawtooth Table
 static uint32_t phase[NVOICES]; 		// Where each voice is in the table
 volatile static uint32_t step[NVOICES];	// What each voices pitch is, 0 is off
-
+static volatile uint16_t volume = 4095;
 
 // Yeah yeah I wanted some timbre. I doubt its even noticeable tbh
 
@@ -91,10 +92,16 @@ void buildSinTable(void) {
 }
 
 void buildSquareTable(void) {
+	for (int i = 0; i<TABLELEN; i++){
+			squareTable[i] = (i < TABLELEN/2) ? SQ_AMP : -SQ_AMP;
+		}
 	return;
 }
 
 void buildSawtoothTable(void) {
+	for (int i = 0; i<NS; i++){
+			sawTable[i] = (int32_t)(SAW_AMP * (2.0f * i / TABLELEN - 1.0f));
+		}
 	return;
 }
 
@@ -110,14 +117,23 @@ void buildTables(void) {
 
 // MODIFY THIS FUNCTION TO INCORPORATE WHICH WAVE YOU ARE USING
 void fillBuffer(uint32_t *dst, int n){
+	//IDK IF THIS WORKS, NEED TO CHECK WITH SETUP
+	// BUT I JUST ADDED THE TABLE VARIABLE AND REPLACE waveTable default with table
+	//added the sum line for adjusting the volume with the potentiometer
+	const int32_t *table = waveTable;
+	if (waveMode == 1)
+		table = sqaureTable;
+	else if (waveMode == 2)
+		table = sawTable;
 	for (int i = 0; i < n; i++) {
 		int32_t sum = 0;
 		for (int v = 0; v < NVOICES; v++){
 			if (step[v] != 0) { // i.e. there is a voice there
 				phase[v] += step[v];
-				sum += waveTable[phase[v] >> 20]; // 4096 entries, so can only use 12 bits
+				sum += table[phase[v] >> 20]; // 4096 entries, so can only use 12 bits
 			}
 		}
+		sum = (sum * volume) >> 12 //scaling the sum by volume/4096.
 		int32_t out = 2048 + sum; // center of DAC is 2048
 		if (out < 0) out = 0;
 		if (out > 4095) out = 4095;
@@ -126,6 +142,9 @@ void fillBuffer(uint32_t *dst, int n){
 
 }
 
+void setVolume(uint16_t potentiometer_Vol) {
+    volume = potentiometer_Vol;
+}
 
 void HAL_DAC_ConvHalfCpltCallbackCh1(DAC_HandleTypeDef *hdac) {
 	fillBuffer(&outBuffer[0], BUFLEN / 2);
