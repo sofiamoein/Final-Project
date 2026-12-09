@@ -165,7 +165,6 @@ int main(void)
 
   // initialize what is necessities
   initVL53L1X(TOF_ADD, 20);
-  //startDAC();
   audioInit(); //  I wrote this ho ;)... Look at those sexy .c/.h files
   printf("SYSCLK=%lu PCLK1=%lu ARR=%lu\r\n", HAL_RCC_GetSysClockFreq(), HAL_RCC_GetPCLK1Freq(), TIM6->ARR);
   setAudioChordMode(0);
@@ -188,10 +187,10 @@ int main(void)
 		}
 	  }
 	  //this is getting the potentiometer values for us. Setting the volume.
-//	  HAL_ADC_Start(&hadc1);
-//	  if (HAL_ADC_PollForConversion(&hadc1, 1) == HAL_OK) {
-//	      setVolume(HAL_ADC_GetValue(&hadc1));
-//	  }
+	  HAL_ADC_Start(&hadc1);
+	  if (HAL_ADC_PollForConversion(&hadc1, 1) == HAL_OK) {
+	      setVolume(HAL_ADC_GetValue(&hadc1));
+	  }
 
 	  // default scale is CMaj
 	  //calculateChangeNote(&distance);
@@ -225,7 +224,7 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_MSI;
   RCC_OscInitStruct.MSIState = RCC_MSI_ON;
   RCC_OscInitStruct.MSICalibrationValue = 0;
-  RCC_OscInitStruct.MSIClockRange = RCC_MSIRANGE_6;
+  RCC_OscInitStruct.MSIClockRange = RCC_MSIRANGE_10;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
@@ -241,7 +240,7 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
   {
     Error_Handler();
   }
@@ -365,7 +364,7 @@ static void MX_I2C1_Init(void)
 
   /* USER CODE END I2C1_Init 1 */
   hi2c1.Instance = I2C1;
-  hi2c1.Init.Timing = 0x00100D14;
+  hi2c1.Init.Timing = 0x00B07CB4;
   hi2c1.Init.OwnAddress1 = 0;
   hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
   hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;

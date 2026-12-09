@@ -133,7 +133,7 @@ void fillBuffer(uint32_t *dst, int n){
 				sum += table[phase[v] >> 20]; // 4096 entries, so can only use 12 bits
 			}
 		}
-		//sum = (sum * volume) >> 12; //scaling the sum by volume/4096.
+		sum = (sum * volume) >> 12; //scaling the sum by volume/4096.
 		int32_t out = 2048 + sum; // center of DAC is 2048
 		if (out < 0) out = 0;
 		if (out > 4095) out = 4095;
