@@ -56,7 +56,11 @@ UART_HandleTypeDef hlpuart1;
 TIM_HandleTypeDef htim6;
 
 /* USER CODE BEGIN PV */
-
+volatile uint8_t  pressCount = 0;
+volatile uint32_t firstPressTime = 0;
+volatile uint32_t lastEdge = 0;
+uint8_t waveSel = 0;
+uint8_t key = KEY_C;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -166,6 +170,7 @@ int main(void)
   // initialize what is necessities
   initVL53L1X(TOF_ADD, 20);
   audioInit(); //  I wrote this ho ;)... Look at those sexy .c/.h files
+
   printf("SYSCLK=%lu PCLK1=%lu ARR=%lu\r\n", HAL_RCC_GetSysClockFreq(), HAL_RCC_GetPCLK1Freq(), TIM6->ARR);
   setAudioChordMode(0);
 
@@ -532,6 +537,12 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Alternate = GPIO_AF13_SAI1;
   HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
 
+  /*Configure GPIO pin : PC13 */
+  GPIO_InitStruct.Pin = GPIO_PIN_13;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
   /*Configure GPIO pins : PF0 PF1 PF2 */
   GPIO_InitStruct.Pin = GPIO_PIN_0|GPIO_PIN_1|GPIO_PIN_2;
   GPIO_InitStruct.Mode = GPIO_MODE_AF_OD;
@@ -716,13 +727,30 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Alternate = GPIO_AF2_TIM4;
   HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
 
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+    if (GPIO_Pin == GPIO_PIN_13) {
+        static uint8_t mode = 0;
+        static uint32_t lastPress = 0;
+        uint32_t now = HAL_GetTick();
 
+        if (now - lastPress > 400) {   // debounce: ignore bounces within 200 ms
+            lastPress = now;
+            mode = (mode + 1) % 3;     // 0 -> 1 -> 2 -> 0
+            setWaveMode(mode);
+        }
+    }
+}
 /* USER CODE END 4 */
 
 /**
