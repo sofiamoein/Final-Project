@@ -162,7 +162,7 @@ int main(void)
   MX_TIM6_Init();
   MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
-
+  HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
   // initialize what is necessities
   initVL53L1X(TOF_ADD, 20);
   audioInit(); //  I wrote this ho ;)... Look at those sexy .c/.h files
@@ -192,6 +192,8 @@ int main(void)
 	      setVolume(HAL_ADC_GetValue(&hadc1));
 	  }
 
+	  // This is for debugging purposes. Our Potentiometer was too noisy - it was a wiring issue, but keeping code here incase something breaks
+	  //printf("pot=%lu\r\n", HAL_ADC_GetValue(&hadc1));
 	  // default scale is CMaj
 	  //calculateChangeNote(&distance);
 
@@ -290,7 +292,7 @@ static void MX_ADC1_Init(void)
   */
   sConfig.Channel = ADC_CHANNEL_1;
   sConfig.Rank = ADC_REGULAR_RANK_1;
-  sConfig.SamplingTime = ADC_SAMPLETIME_2CYCLES_5;
+  sConfig.SamplingTime = ADC_SAMPLETIME_247CYCLES_5;
   sConfig.SingleDiff = ADC_SINGLE_ENDED;
   sConfig.OffsetNumber = ADC_OFFSET_NONE;
   sConfig.Offset = 0;

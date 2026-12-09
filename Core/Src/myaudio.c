@@ -73,8 +73,8 @@ static const uint8_t majorIntervals[8] = {0, 2, 4, 5, 7, 9, 11, 12};
 static float currentScale[8];			// frequencies of current scale
 static uint32_t outBuffer[BUFLEN];		// WHat DMA will give Big Bad DAC
 static int32_t waveTable[TABLELEN];		// Our Giant single Sin Table
-static uint32_t squareTable[TABLELEN];	// Our Giant single Square Table
-static uint32_t sawTable[TABLELEN];		// Our Giant single Sawtooth Table
+static int32_t squareTable[TABLELEN];	// Our Giant single Square Table
+static int32_t sawTable[TABLELEN];		// Our Giant single Sawtooth Table
 static uint32_t phase[NVOICES]; 		// Where each voice is in the table
 volatile static uint32_t step[NVOICES];	// What each voices pitch is, 0 is off
 static volatile uint16_t volume = 4095;
@@ -133,7 +133,7 @@ void fillBuffer(uint32_t *dst, int n){
 				sum += table[phase[v] >> 20]; // 4096 entries, so can only use 12 bits
 			}
 		}
-		sum = (sum * volume) >> 12; //scaling the sum by volume/4096.
+		sum = (sum * volume)>>12; //scaling the sum by volume/4096.
 		int32_t out = 2048 + sum; // center of DAC is 2048
 		if (out < 0) out = 0;
 		if (out > 4095) out = 4095;
