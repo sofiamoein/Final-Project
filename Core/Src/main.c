@@ -167,7 +167,8 @@ int main(void)
   initVL53L1X(TOF_ADD, 20);
   //startDAC();
   audioInit(); //  I wrote this ho ;)... Look at those sexy .c/.h files
-  setAudioChordMode(1);
+  printf("SYSCLK=%lu PCLK1=%lu ARR=%lu\r\n", HAL_RCC_GetSysClockFreq(), HAL_RCC_GetPCLK1Freq(), TIM6->ARR);
+  setAudioChordMode(0);
 
   int8_t lastIdx = -2;
 
@@ -187,10 +188,10 @@ int main(void)
 		}
 	  }
 	  //this is getting the potentiometer values for us. Setting the volume.
-	  HAL_ADC_Start(&hadc1);
-	  if (HAL_ADC_PollForConversion(&hadc1, 1) == HAL_OK) {
-	      setVolume(HAL_ADC_GetValue(&hadc1));
-	  }
+//	  HAL_ADC_Start(&hadc1);
+//	  if (HAL_ADC_PollForConversion(&hadc1, 1) == HAL_OK) {
+//	      setVolume(HAL_ADC_GetValue(&hadc1));
+//	  }
 
 	  // default scale is CMaj
 	  //calculateChangeNote(&distance);

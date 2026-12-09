@@ -99,7 +99,7 @@ void buildSquareTable(void) {
 }
 
 void buildSawtoothTable(void) {
-	for (int i = 0; i<NS; i++){
+	for (int i = 0; i<TABLELEN; i++){
 			sawTable[i] = (int32_t)(SAW_AMP * (2.0f * i / TABLELEN - 1.0f));
 		}
 	return;
@@ -122,7 +122,7 @@ void fillBuffer(uint32_t *dst, int n){
 	//added the sum line for adjusting the volume with the potentiometer
 	const int32_t *table = waveTable;
 	if (waveMode == 1)
-		table = sqaureTable;
+		table = squareTable;
 	else if (waveMode == 2)
 		table = sawTable;
 	for (int i = 0; i < n; i++) {
@@ -133,7 +133,7 @@ void fillBuffer(uint32_t *dst, int n){
 				sum += table[phase[v] >> 20]; // 4096 entries, so can only use 12 bits
 			}
 		}
-		sum = (sum * volume) >> 12 //scaling the sum by volume/4096.
+		//sum = (sum * volume) >> 12; //scaling the sum by volume/4096.
 		int32_t out = 2048 + sum; // center of DAC is 2048
 		if (out < 0) out = 0;
 		if (out > 4095) out = 4095;
@@ -159,6 +159,7 @@ void HAL_DAC_ConvCpltCallbackCh1(DAC_HandleTypeDef *hdac) {
 
 void audioInit(void) {
 	buildTables();
+
 	fillBuffer(outBuffer, BUFLEN);
 	__HAL_TIM_SET_AUTORELOAD(&htim6, (32000000 / DACFS) - 1); // force set ARR to 999
 	setMajorScale(KEY_C);
