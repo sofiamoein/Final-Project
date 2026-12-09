@@ -56,11 +56,11 @@ UART_HandleTypeDef hlpuart1;
 TIM_HandleTypeDef htim6;
 
 /* USER CODE BEGIN PV */
-volatile uint8_t  pressCount = 0;
-volatile uint32_t firstPressTime = 0;
-volatile uint32_t lastEdge = 0;
-uint8_t waveSel = 0;
-uint8_t key = KEY_C;
+volatile uint32_t lastEdge = 0;   // time of the most recent edge on PC13
+uint8_t  btnHeld = 0;             // debounced state: 1 = held down
+uint32_t btnPressTime = 0;
+uint8_t  longFired = 0;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -171,8 +171,8 @@ int main(void)
   initVL53L1X(TOF_ADD, 20);
   audioInit(); //  I wrote this ho ;)... Look at those sexy .c/.h files
 
-  printf("SYSCLK=%lu PCLK1=%lu ARR=%lu\r\n", HAL_RCC_GetSysClockFreq(), HAL_RCC_GetPCLK1Freq(), TIM6->ARR);
-  setAudioChordMode(0);
+  //printf("SYSCLK=%lu PCLK1=%lu ARR=%lu\r\n", HAL_RCC_GetSysClockFreq(), HAL_RCC_GetPCLK1Freq(), TIM6->ARR);
+  setAudioChordMode(1);
 
   int8_t lastIdx = -2;
 
@@ -202,6 +202,43 @@ int main(void)
 	  // default scale is CMaj
 	  //calculateChangeNote(&distance);
 
+	  //these are for the visualizing we have done - allows us to get the frequency and the waveform.
+	  static uint32_t lastTx = 0;
+	  if (HAL_GetTick() - lastTx >= 30)
+	  {          // about 33 updates per second
+	      lastTx = HAL_GetTick();
+	      int8_t sendIdx = (lastIdx >= 0 && lastIdx < 8) ? lastIdx : -1;
+	      printf("%d,%u,%u,%u,%u\r\n", sendIdx, getVolume(), getWaveMode(), getKey(), getChordMode());
+	  }
+
+	  // this gives us the button hold down feature where it changes the key
+	  uint32_t now = HAL_GetTick();
+
+	  if (now - lastEdge >= 20)
+	  {                       // quiet for 20 ms: level is stable
+	      uint8_t level = (HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == GPIO_PIN_SET);
+
+
+	      if (level && !btnHeld) {                      // just pressed
+	          btnHeld = 1;
+	          btnPressTime = now;
+	          longFired = 0;
+	      }
+	      else if (!level && btnHeld)
+	      {               // just released
+	          btnHeld = 0;
+	          if (!longFired)
+	          {
+	              setWaveMode((getWaveMode() + 1) % 3); // short press: next waveform
+	          }
+	      }
+	  }
+
+	  if (btnHeld && !longFired && now - btnPressTime >= 1000) {   // held 1 s: next key
+	      longFired = 1;
+	      setMajorScale((MusicalKey_t)((getKey() + 1) % NUM_KEYS));
+	      lastIdx = -2;
+	  }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -539,7 +576,7 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin : PC13 */
   GPIO_InitStruct.Pin = GPIO_PIN_13;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
@@ -740,15 +777,7 @@ static void MX_GPIO_Init(void)
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
     if (GPIO_Pin == GPIO_PIN_13) {
-        static uint8_t mode = 0;
-        static uint32_t lastPress = 0;
-        uint32_t now = HAL_GetTick();
-
-        if (now - lastPress > 400) {   // debounce: ignore bounces within 200 ms
-            lastPress = now;
-            mode = (mode + 1) % 3;     // 0 -> 1 -> 2 -> 0
-            setWaveMode(mode);
-        }
+        lastEdge = HAL_GetTick();   // just note that the pin changed
     }
 }
 /* USER CODE END 4 */

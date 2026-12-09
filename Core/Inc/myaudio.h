@@ -28,4 +28,9 @@ void playMinorTriad(float freq);
 void playDiminishedTriad(float freq);
 void audio_playScaleIndex(int8_t idx);
 void setVolume(uint16_t potentiometer_Vol); // this is setting the potentiometer volume.potentiometer_Vol
+//these are for visualizing
+uint16_t getVolume(void);
+uint8_t  getWaveMode(void);
+uint8_t  getChordMode(void);
+uint8_t  getKey(void);
 #endif

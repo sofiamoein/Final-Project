@@ -78,6 +78,7 @@ static int32_t sawTable[TABLELEN];		// Our Giant single Sawtooth Table
 static uint32_t phase[NVOICES]; 		// Where each voice is in the table
 volatile static uint32_t step[NVOICES];	// What each voices pitch is, 0 is off
 static volatile uint16_t volume = 4095;
+static uint8_t currentKey = 0;
 
 // Yeah yeah I wanted some timbre. I doubt its even noticeable tbh
 
@@ -179,6 +180,7 @@ void setMajorScale(MusicalKey_t key) {
     for (int i = 0; i < 8; i++) {
         currentScale[i] = root * semitoneMul[majorIntervals[i]];
     }
+    currentKey = key;
 }
 
 void setWaveMode(uint8_t mode) {
@@ -242,6 +244,11 @@ void audio_playScaleIndex(int8_t idx) {
 			break;
 	}
 }
+//these are for visualizing
+uint16_t getVolume(void)    { return volume; }
+uint8_t  getWaveMode(void)  { return waveMode; }
+uint8_t  getChordMode(void) { return chordMode; }
+uint8_t  getKey(void)       { return currentKey; }
 
 
 
