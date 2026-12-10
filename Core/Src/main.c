@@ -41,6 +41,8 @@
 #define LDR_DARK_OFF  3000   // above this = uncovered again
 //drum - end
 
+#define DSTABLE 6 // number of stable distance values to play a new note
+#define BUCKET_SIZE 40 // size, in mm, of distance buckets
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -110,7 +112,7 @@ void initVL53L1X(uint16_t dev, uint16_t TimingBudgetInMs) {
 
 }
 
-uint8_t getDistance(uint16_t dev, uint16_t *distance) {
+uint8_t getDistance(uint16_t dev, int16_t *distance, uint8_t *dIdx) {
 	// returns 1 if a valid distance was read, 0 otherwise
 	// Grabs one distance measurement
 	uint8_t 	ready 			= 0;
@@ -125,14 +127,25 @@ uint8_t getDistance(uint16_t dev, uint16_t *distance) {
 	VL53L1X_GetDistance(dev, &new_d);
 	VL53L1X_ClearInterrupt(dev);      // required, or no further measurements
 
-	if (range_status == 0) {
-		*distance = new_d;
-		valid = 1;
-	}
+	if (range_status != 0) return 0; // range status should be 0 for a valid range
+
+	distance[*dIdx] = new_d;
+	valid = 1;
+	*dIdx = (*dIdx + 1) % DSTABLE;
 
 	return valid;
 }
 
+uint8_t allSameBucket(int16_t *distance) {
+	// checks if all values in distance array are in the same bucket
+	// returns 1 if true, 0 if false
+	uint8_t bucket = distance[0] / BUCKET_SIZE;
+
+	for (int8_t d = 0; d < DSTABLE; d++) {
+		if (distance[d] / BUCKET_SIZE != bucket) return 0;
+	}
+	return 1;
+}
 
 
 //for reading the drum in the ADC
@@ -206,8 +219,9 @@ int main(void)
   setAudioChordMode(0);
 
   int8_t lastIdx = -2;
-
-  uint16_t distance = 0;
+  int16_t distance[DSTABLE];
+  uint8_t dIdx = 0;
+  uint8_t chordIdx = 0;
 
   //DRUM
   uint8_t dark = 0;
@@ -280,14 +294,18 @@ int main(void)
 
 
 
-	  if (getDistance(TOF_ADD, &distance)) {
-		int8_t idx = distance / 40;
+	  if (getDistance(TOF_ADD, distance, &dIdx)) {
 
-		if (idx != lastIdx) { // i.e. dont waste time running the same code for the same sound
-			lastIdx = idx;
-			audio_playScaleIndex(idx);
+		  if (allSameBucket(distance)) {
+			  chordIdx = distance[0] / BUCKET_SIZE;
+		  }
+
+		if (chordIdx != lastIdx) { // i.e. dont waste time running the same code for the same sound
+			lastIdx = chordIdx;
+			audio_playScaleIndex(chordIdx);
 		}
 	  }
+
 	  //this is getting the potentiometer values for us. Setting the volume.
 	  // potentiometer -> volume
 	  setVolume(readADC(ADC_CHANNEL_1));
