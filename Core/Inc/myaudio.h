@@ -34,4 +34,5 @@ uint16_t getVolume(void);
 uint8_t  getWaveMode(void);
 uint8_t  getChordMode(void);
 uint8_t  getKey(void);
+void triggerDrum(void);
 #endif

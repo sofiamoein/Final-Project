@@ -11,6 +11,12 @@ extern TIM_HandleTypeDef htim6;
 #define NVOICES 3	// How many voices (i.e. notes) we want to play at once
 #define SQ_AMP 600 //We need 600 so that when we add the 3 chord together, the amplitude doesnt exceed 1800 (close to 2047 which is our upper limit)
 #define SAW_AMP 600
+
+//drum function
+#define DRUM_LEN 12000          // 250 ms at 32 kHz
+#define KICK_AMP 900
+
+
 //found online
 // reorded in circle of 5ths
 static const float rootNotes[NUM_KEYS] = {
@@ -80,6 +86,10 @@ volatile static uint32_t step[NVOICES];	// What each voices pitch is, 0 is off
 static volatile uint16_t volume = 4095;
 static uint8_t currentKey = 0;
 static volatile uint32_t pitchMul = 65536;   // 1.0 = normal pitch (won't change phase)
+//drum functionality
+static int16_t drumTable[DRUM_LEN];
+static volatile uint32_t drumPos = DRUM_LEN;   // DRUM_LEN means "not playing"
+
 // Yeah yeah I wanted some timbre. I doubt its even noticeable tbh
 
 // _____________________________________
@@ -106,10 +116,29 @@ void buildSawtoothTable(void) {
 	return;
 }
 
+
+// drum
+void buildDrumTable(void) {
+	float ph = 0.0f;
+	for (int n = 0; n < DRUM_LEN; n++) {
+		float t = (float)n / DACFS;                       // time in seconds
+		float f = 45.0f + 120.0f * expf(-t * 35.0f);      // pitch falls from 165 Hz to 45 Hz
+		ph += 2.0f * (float)M_PI * f / DACFS;
+		float env = expf(-t * 12.0f);                     // loudness fades away
+		drumTable[n] = (int16_t)(KICK_AMP * env * sinf(ph));
+	}
+}
+
+void triggerDrum(void) {
+	drumPos = 0;                                          // restart from the first sample
+}
+
+
 void buildTables(void) {
 	buildSinTable();
 	buildSquareTable();
 	buildSawtoothTable();
+	buildDrumTable();
 }
 
 
@@ -126,6 +155,11 @@ void fillBuffer(uint32_t *dst, int n){
 		table = squareTable;
 	else if (waveMode == 2)
 		table = sawTable;
+
+	//drum
+	uint32_t dp = drumPos;
+	//drum end
+
 	for (int i = 0; i < n; i++) {
 		int32_t sum = 0;
 		for (int v = 0; v < NVOICES; v++){
@@ -134,12 +168,18 @@ void fillBuffer(uint32_t *dst, int n){
 				sum += table[phase[v] >> 20]; // 4096 entries, so can only use 12 bits
 			}
 		}
+		// drum
+		if (dp < DRUM_LEN) sum += drumTable[dp++];        // ← add: drum on top of the notes
+		//drum - end
 		sum = (sum * volume)>>12; //scaling the sum by volume/4096.
 		int32_t out = 2048 + sum; // center of DAC is 2048
 		if (out < 0) out = 0;
 		if (out > 4095) out = 4095;
 		dst[i] = out;
 	}
+	//drum
+	drumPos = dp;
+	//drum - end
 
 }
 

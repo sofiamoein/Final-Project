@@ -36,6 +36,11 @@
 /* USER CODE BEGIN PD */
 #define TOF_ADD 0x52 // (0x29 << 1) for device address
 
+//drum
+#define LDR_DARK_ON   2500   // below this = covered
+#define LDR_DARK_OFF  3000   // above this = uncovered again
+//drum - end
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -129,6 +134,26 @@ uint8_t getDistance(uint16_t dev, uint16_t *distance) {
 }
 
 
+
+//for reading the drum in the ADC
+static uint16_t readADC(uint32_t channel) {
+	ADC_ChannelConfTypeDef s = {0};
+	s.Channel = channel;
+	s.Rank = ADC_REGULAR_RANK_1;
+	s.SamplingTime = ADC_SAMPLETIME_247CYCLES_5;
+	s.SingleDiff = ADC_SINGLE_ENDED;
+	s.OffsetNumber = ADC_OFFSET_NONE;
+	HAL_ADC_ConfigChannel(&hadc1, &s);
+
+	HAL_ADC_Start(&hadc1);
+	HAL_ADC_PollForConversion(&hadc1, 2);
+	uint16_t v = HAL_ADC_GetValue(&hadc1);
+	HAL_ADC_Stop(&hadc1);
+	return v;
+}
+
+
+
 /* USER CODE END 0 */
 
 /**
@@ -183,6 +208,12 @@ int main(void)
   int8_t lastIdx = -2;
 
   uint16_t distance = 0;
+
+  //DRUM
+  uint8_t dark = 0;
+  uint32_t lastBeat = 0;
+  uint16_t ldr = 0;
+  //DRUM -END
 
 
   //sofia
@@ -258,11 +289,23 @@ int main(void)
 		}
 	  }
 	  //this is getting the potentiometer values for us. Setting the volume.
-	  HAL_ADC_Start(&hadc1);
-	  if (HAL_ADC_PollForConversion(&hadc1, 1) == HAL_OK) {
-	      setVolume(HAL_ADC_GetValue(&hadc1));
-	  }
+	  // potentiometer -> volume
+	  setVolume(readADC(ADC_CHANNEL_1));
 
+
+	  // photoresistor -> drum once per second while covered
+	  ldr = readADC(ADC_CHANNEL_2);
+	  uint32_t t = HAL_GetTick();
+	  if (!dark && ldr < LDR_DARK_ON) {
+	  	dark = 1;
+	  	lastBeat = t - 500;            // first beat right away
+	  } else if (dark && ldr > LDR_DARK_OFF) {
+	  	dark = 0;
+	  }
+	  if (dark && t - lastBeat >= 500) {
+	  	lastBeat = t;
+	  	triggerDrum();
+	  }
 	  // This is for debugging purposes. Our Potentiometer was too noisy - it was a wiring issue, but keeping code here incase something breaks
 	  //printf("pot=%lu\r\n", HAL_ADC_GetValue(&hadc1));
 	  // default scale is CMaj
@@ -274,7 +317,7 @@ int main(void)
 	  {          // about 33 updates per second
 	      lastTx = HAL_GetTick();
 	      int8_t sendIdx = (lastIdx >= 0 && lastIdx < 8) ? lastIdx : -1;
-	      printf("%d,%u,%u,%u,%u\r\n", sendIdx, getVolume(), getWaveMode(), getKey(), getChordMode());
+	      printf("%d,%u,%u,%u,%u,%u\r\n", sendIdx, getVolume(), getWaveMode(), getKey(), getChordMode(), ldr);
 	  }
 
 	  // this gives us the button hold down feature where it changes the key
