@@ -35,6 +35,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define TOF_ADD 0x52 // (0x29 << 1) for device address
+#define DSTABLE 7 // how many values in a row in a bucket for note to change to that value
 
 /* USER CODE END PD */
 
@@ -105,7 +106,7 @@ void initVL53L1X(uint16_t dev, uint16_t TimingBudgetInMs) {
 
 }
 
-uint8_t getDistance(uint16_t dev, uint16_t *distance) {
+uint8_t getDistance(uint16_t dev, int16_t *distance, uint8_t *dIdx) {
 	// returns 1 if a valid distance was read, 0 otherwise
 	// Grabs one distance measurement
 	uint8_t 	ready 			= 0;
@@ -120,15 +121,28 @@ uint8_t getDistance(uint16_t dev, uint16_t *distance) {
 	VL53L1X_GetDistance(dev, &new_d);
 	VL53L1X_ClearInterrupt(dev);      // required, or no further measurements
 
-	if (range_status == 0) {
-		*distance = new_d;
+	if (range_status != 0) return 0;
+	else { 								// range_status should be 0 for a valid range
+		distance[*dIdx] = new_d;
 		valid = 1;
+		*dIdx = (*dIdx + 1) % DSTABLE;
+
 	}
 
 	return valid;
 }
 
+uint8_t allSameBucket(int16_t *distance) {
+	// checks if all of them are in the same bucket.
+	// returns 1 if true, 0 if false.
+	uint8_t bucket = distance[0] / 40;
 
+	for (int8_t d =0; d < DSTABLE; d++)  {
+		if (distance[d] / 40 != bucket) return 0;
+	}
+
+	return 1;
+}
 /* USER CODE END 0 */
 
 /**
@@ -182,8 +196,9 @@ int main(void)
 
   int8_t lastIdx = -2;
 
-  uint16_t distance = 0;
-
+  int16_t distance[DSTABLE];
+  uint8_t dIdx = 0;
+  uint8_t chordIdx = 0;
 
   //sofia
   uint8_t chords = 0; // 1 if chord mode is on, 0 if it is not
@@ -249,12 +264,15 @@ int main(void)
 
 
 
-	  if (getDistance(TOF_ADD, &distance)) {
-		int8_t idx = distance / 40;
+	  if (getDistance(TOF_ADD, distance, &dIdx)) {
 
-		if (idx != lastIdx) { // i.e. dont waste time running the same code for the same sound
-			lastIdx = idx;
-			audio_playScaleIndex(idx);
+		  if (allSameBucket(distance)) {
+			  chordIdx = distance[0] / 40;
+		  }
+
+		if (chordIdx != lastIdx) { // i.e. dont waste time running the same code for the same sound
+			lastIdx = chordIdx;
+			audio_playScaleIndex(chordIdx);
 		}
 	  }
 	  //this is getting the potentiometer values for us. Setting the volume.

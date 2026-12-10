@@ -60,8 +60,8 @@ all: main-build
 main-build: EE186Final_Correct.elf secondary-outputs
 
 # Tool invocations
-EE186Final_Correct.elf EE186Final_Correct.map: $(OBJS) $(USER_OBJS) /Users/rudrakshmohapatra/Documents/EE186/EE186Final_Correct/STM32L4R5ZITXP_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -o "EE186Final_Correct.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/Users/rudrakshmohapatra/Documents/EE186/EE186Final_Correct/STM32L4R5ZITXP_FLASH.ld" --specs=nosys.specs -Wl,-Map="EE186Final_Correct.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -u _printf_float -Wl,--start-group -lc -lm -Wl,--end-group
+EE186Final_Correct.elf EE186Final_Correct.map: $(OBJS) $(USER_OBJS) /Users/aidynrivera/STM32CubeIDE/workspace_2.2.0/EE186Final_Correct/STM32L4R5ZITXP_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
+	arm-none-eabi-gcc -o "EE186Final_Correct.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"/Users/aidynrivera/STM32CubeIDE/workspace_2.2.0/EE186Final_Correct/STM32L4R5ZITXP_FLASH.ld" --specs=nosys.specs -Wl,-Map="EE186Final_Correct.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -u _printf_float -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 
