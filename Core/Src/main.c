@@ -166,23 +166,89 @@ int main(void)
   MX_TIM6_Init();
   MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
+  //sofia
+  // initialize accelerometer
+  uint8_t ctrl_reg1_a = 0x57;
+  HAL_I2C_Mem_Write(&hi2c1, (0x19 << 1), 0x20, I2C_MEMADD_SIZE_8BIT, &ctrl_reg1_a, 1, HAL_MAX_DELAY);
+
+
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
   // initialize what is necessities
   initVL53L1X(TOF_ADD, 20);
   audioInit(); //  I wrote this ho ;)... Look at those sexy .c/.h files
 
   //printf("SYSCLK=%lu PCLK1=%lu ARR=%lu\r\n", HAL_RCC_GetSysClockFreq(), HAL_RCC_GetPCLK1Freq(), TIM6->ARR);
-  setAudioChordMode(1);
+  setAudioChordMode(0);
 
   int8_t lastIdx = -2;
 
   uint16_t distance = 0;
+
+
+  //sofia
+  uint8_t chords = 0; // 1 if chord mode is on, 0 if it is not
+  uint8_t vibrato = 0; // 1 while the wrist is moving in vibrato mode
+  uint32_t lastShake = 0; // the time when Z was last out of its resting range
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+
+	  //sofia
+	  // x axis (lab 3)
+	  uint8_t xlow;
+	  uint8_t xhigh;
+
+	  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x28, I2C_MEMADD_SIZE_8BIT, &xlow, 1, 10);
+	  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x29, I2C_MEMADD_SIZE_8BIT, &xhigh, 1, 10);
+	  int16_t xraw = (int16_t)((xhigh << 8) | xlow);
+	  float xconverted = xraw / 16384.0f;
+
+	  // z axis (lab 3)
+	  uint8_t zlow;
+	  uint8_t zhigh;
+
+	  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x2C, I2C_MEMADD_SIZE_8BIT, &zlow, 1, 10);
+	  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x2D, I2C_MEMADD_SIZE_8BIT, &zhigh, 1, 10);
+	  int16_t zraw = (int16_t)((zhigh << 8) | zlow);
+	  float zconverted = zraw / 16384.0f;
+
+	  // 1. Is the wrist rolling?
+	  if (zconverted > 0.3f || zconverted < -0.5f) { // Z rests around -0.12 so if it is above 0.3 or below -0.5, it is well away from rest and the code saves the current time when this happens
+		  lastShake = HAL_GetTick(); // saves the time
+	  }
+	  if (HAL_GetTick() - lastShake < 300) { // if the above happened less than 300 ms ago, vibrato is on (necessary since the sensor passes through "rest" at every shake and this would turn the vibrato on and off constantly)
+		  vibrato = 1;
+	  } else {
+		  vibrato = 0;
+	  }
+
+	  // 2. Is the wrist bent up? (not during vibrato)
+	  if (vibrato == 0) {
+		  if (xconverted > 0.5f && chords == 0) { // X is around 0.02 at rest and 1.0 when bent up. 0.5 is the midpoint.
+			  chords = 1;
+			  setAudioChordMode(1);
+			  lastIdx = -2; // this tells the ToF
+		  }
+		  if (xconverted < 0.5f && chords == 1) {
+			  chords = 0;
+			  setAudioChordMode(0);
+			  lastIdx = -2;
+		  }
+	  }
+
+	  // 3. While rolling, the pitch follows the wrist
+	  if (vibrato == 1) {
+		  setPitchMultiplier(1.0f + 0.02f * zconverted);
+	  } else {
+		  setPitchMultiplier(1.0f);
+	  }
+	  //sofia ending
+
+
+
 	  if (getDistance(TOF_ADD, &distance)) {
 		int8_t idx = distance / 40;
 

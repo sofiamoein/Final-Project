@@ -79,7 +79,7 @@ static uint32_t phase[NVOICES]; 		// Where each voice is in the table
 volatile static uint32_t step[NVOICES];	// What each voices pitch is, 0 is off
 static volatile uint16_t volume = 4095;
 static uint8_t currentKey = 0;
-
+static volatile uint32_t pitchMul = 65536;   // 1.0 = normal pitch (won't change phase)
 // Yeah yeah I wanted some timbre. I doubt its even noticeable tbh
 
 // _____________________________________
@@ -130,7 +130,7 @@ void fillBuffer(uint32_t *dst, int n){
 		int32_t sum = 0;
 		for (int v = 0; v < NVOICES; v++){
 			if (step[v] != 0) { // i.e. there is a voice there
-				phase[v] += step[v];
+				phase[v] += (uint32_t)(((uint64_t)step[v] * pitchMul) >> 16); //sofia pitch mul
 				sum += table[phase[v] >> 20]; // 4096 entries, so can only use 12 bits
 			}
 		}
@@ -147,6 +147,10 @@ void setVolume(uint16_t potentiometer_Vol) {
     volume = potentiometer_Vol;
 }
 
+//sofia
+void setPitchMultiplier(float m) {
+    pitchMul = (uint32_t)(m * 65536.0f);
+}
 void HAL_DAC_ConvHalfCpltCallbackCh1(DAC_HandleTypeDef *hdac) {
 	fillBuffer(&outBuffer[0], BUFLEN / 2);
 }
