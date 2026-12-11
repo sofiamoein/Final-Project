@@ -41,7 +41,7 @@
 #define LDR_DARK_OFF  3000   // above this = uncovered again
 //drum - end
 
-#define DSTABLE 6 // number of stable distance values to play a new note
+#define DSTABLE 7 // number of stable distance values to play a new note
 #define BUCKET_SIZE 40 // size, in mm, of distance buckets
 /* USER CODE END PD */
 

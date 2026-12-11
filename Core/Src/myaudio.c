@@ -14,7 +14,7 @@ extern TIM_HandleTypeDef htim6;
 
 //drum function
 #define DRUM_LEN 12000          // 250 ms at 32 kHz
-#define KICK_AMP 900
+#define KICK_AMP 1100
 
 
 //found online
