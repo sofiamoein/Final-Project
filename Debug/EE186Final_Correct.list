@@ -37,11 +37,11 @@ Idx Name          Size      VMA       LMA       File off  Algn
                   CONTENTS, READONLY, DEBUGGING, OCTETS
  16 .debug_macro  0002f9f8  00000000  00000000  000352b0  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 17 .debug_line   0001fea1  00000000  00000000  00064ca8  2**0
+ 17 .debug_line   0001fea3  00000000  00000000  00064ca8  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 18 .debug_str    00126a3d  00000000  00000000  00084b49  2**0
+ 18 .debug_str    00126a3d  00000000  00000000  00084b4b  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 19 .comment      00000043  00000000  00000000  001ab586  2**0
+ 19 .comment      00000043  00000000  00000000  001ab588  2**0
                   CONTENTS, READONLY
  20 .debug_frame  0000848c  00000000  00000000  001ab5cc  2**2
                   CONTENTS, READONLY, DEBUGGING, OCTETS
@@ -2736,7 +2736,7 @@ uint8_t getDistance(uint16_t dev, int16_t *distance, uint8_t *dIdx) {
  800191a:	2b00      	cmp	r3, #0
  800191c:	d101      	bne.n	8001922 <getDistance+0x36>
  800191e:	2300      	movs	r3, #0
- 8001920:	e031      	b.n	8001986 <getDistance+0x9a>
+ 8001920:	e032      	b.n	8001988 <getDistance+0x9c>
 
 	VL53L1X_GetRangeStatus(dev, &range_status);
  8001922:	f107 0215 	add.w	r2, r7, #21
@@ -2760,7 +2760,7 @@ uint8_t getDistance(uint16_t dev, int16_t *distance, uint8_t *dIdx) {
  8001948:	2b00      	cmp	r3, #0
  800194a:	d001      	beq.n	8001950 <getDistance+0x64>
  800194c:	2300      	movs	r3, #0
- 800194e:	e01a      	b.n	8001986 <getDistance+0x9a>
+ 800194e:	e01b      	b.n	8001988 <getDistance+0x9c>
 
 	distance[*dIdx] = new_d;
  8001950:	8a79      	ldrh	r1, [r7, #18]
@@ -2779,27 +2779,27 @@ uint8_t getDistance(uint16_t dev, int16_t *distance, uint8_t *dIdx) {
  8001966:	781b      	ldrb	r3, [r3, #0]
  8001968:	1c5a      	adds	r2, r3, #1
  800196a:	4b09      	ldr	r3, [pc, #36]	@ (8001990 <getDistance+0xa4>)
- 800196c:	fb83 3102 	smull	r3, r1, r3, r2
- 8001970:	17d3      	asrs	r3, r2, #31
- 8001972:	1ac9      	subs	r1, r1, r3
- 8001974:	460b      	mov	r3, r1
- 8001976:	005b      	lsls	r3, r3, #1
- 8001978:	440b      	add	r3, r1
- 800197a:	005b      	lsls	r3, r3, #1
- 800197c:	1ad1      	subs	r1, r2, r3
- 800197e:	b2ca      	uxtb	r2, r1
- 8001980:	687b      	ldr	r3, [r7, #4]
- 8001982:	701a      	strb	r2, [r3, #0]
+ 800196c:	fb83 1302 	smull	r1, r3, r3, r2
+ 8001970:	4413      	add	r3, r2
+ 8001972:	1099      	asrs	r1, r3, #2
+ 8001974:	17d3      	asrs	r3, r2, #31
+ 8001976:	1ac9      	subs	r1, r1, r3
+ 8001978:	460b      	mov	r3, r1
+ 800197a:	00db      	lsls	r3, r3, #3
+ 800197c:	1a5b      	subs	r3, r3, r1
+ 800197e:	1ad1      	subs	r1, r2, r3
+ 8001980:	b2ca      	uxtb	r2, r1
+ 8001982:	687b      	ldr	r3, [r7, #4]
+ 8001984:	701a      	strb	r2, [r3, #0]
 
 	return valid;
- 8001984:	7dfb      	ldrb	r3, [r7, #23]
+ 8001986:	7dfb      	ldrb	r3, [r7, #23]
 }
- 8001986:	4618      	mov	r0, r3
- 8001988:	3718      	adds	r7, #24
- 800198a:	46bd      	mov	sp, r7
- 800198c:	bd80      	pop	{r7, pc}
- 800198e:	bf00      	nop
- 8001990:	2aaaaaab 	.word	0x2aaaaaab
+ 8001988:	4618      	mov	r0, r3
+ 800198a:	3718      	adds	r7, #24
+ 800198c:	46bd      	mov	sp, r7
+ 800198e:	bd80      	pop	{r7, pc}
+ 8001990:	92492493 	.word	0x92492493
 
 08001994 <allSameBucket>:
 
@@ -2850,7 +2850,7 @@ uint8_t allSameBucket(int16_t *distance) {
  80019e8:	b2db      	uxtb	r3, r3
  80019ea:	73fb      	strb	r3, [r7, #15]
  80019ec:	f997 300f 	ldrsb.w	r3, [r7, #15]
- 80019f0:	2b05      	cmp	r3, #5
+ 80019f0:	2b06      	cmp	r3, #6
  80019f2:	dde1      	ble.n	80019b8 <allSameBucket+0x24>
 	}
 	return 1;
@@ -3233,8 +3233,9 @@ int main(void)
   MX_ADC1_Init();
  8001c80:	f000 f9a2 	bl	8001fc8 <MX_ADC1_Init>
   /* USER CODE BEGIN 2 */
-  //sofia
-  // initialize accelerometer
+
+  // initialize peripherals and audio
+  // initialize accel in normal mode i.e. default
   uint8_t ctrl_reg1_a = 0x57;
  8001c84:	2357      	movs	r3, #87	@ 0x57
  8001c86:	75bb      	strb	r3, [r7, #22]
@@ -3250,13 +3251,12 @@ int main(void)
  8001c9c:	2132      	movs	r1, #50	@ 0x32
  8001c9e:	4898      	ldr	r0, [pc, #608]	@ (8001f00 <main+0x2a8>)
  8001ca0:	f004 f9fa 	bl	8006098 <HAL_I2C_Mem_Write>
-
-
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
  8001ca4:	217f      	movs	r1, #127	@ 0x7f
  8001ca6:	4897      	ldr	r0, [pc, #604]	@ (8001f04 <main+0x2ac>)
  8001ca8:	f003 f8c2 	bl	8004e30 <HAL_ADCEx_Calibration_Start>
-  // initialize what is necessities
+
+  // initialize TOF and audio
   initVL53L1X(TOF_ADD, 20);
  8001cac:	2114      	movs	r1, #20
  8001cae:	2052      	movs	r0, #82	@ 0x52
@@ -3320,6 +3320,9 @@ int main(void)
  8001d0e:	b21b      	sxth	r3, r3
  8001d10:	f887 302f 	strb.w	r3, [r7, #47]	@ 0x2f
 		  }
+
+//		  lastIdx = chordIdx;
+//		  audio_playScaleIndex(chordIdx);
 
 		if (chordIdx != lastIdx) { // i.e. dont waste time running the same code for the same sound
  8001d14:	f897 302f 	ldrb.w	r3, [r7, #47]	@ 0x2f
@@ -5420,10 +5423,12 @@ void fillBuffer(uint32_t *dst, int n){
  8002abc:	68fb      	ldr	r3, [r7, #12]
  8002abe:	2b02      	cmp	r3, #2
  8002ac0:	ddcd      	ble.n	8002a5e <fillBuffer+0x42>
+				// i.e. phase is 32 bits, table has 12 bits worth of entries. take top 12 bits but dont
+				// lose phase positioning and accuracy.
 			}
 		}
 		// drum
-		if (dp < DRUM_LEN) sum += drumTable[dp++];        // ← add: drum on top of the notes
+		if (dp < DRUM_LEN) sum += drumTable[dp++];        //add drum on top of the notes
  8002ac2:	69bb      	ldr	r3, [r7, #24]
  8002ac4:	f642 62df 	movw	r2, #11999	@ 0x2edf
  8002ac8:	4293      	cmp	r3, r2
@@ -5526,7 +5531,6 @@ void setVolume(uint16_t potentiometer_Vol) {
 
 08002b88 <setPitchMultiplier>:
 
-//sofia
 void setPitchMultiplier(float m) {
  8002b88:	b480      	push	{r7}
  8002b8a:	b083      	sub	sp, #12
@@ -5563,6 +5567,8 @@ void setPitchMultiplier(float m) {
  8002bd4:	20040004 	.word	0x20040004
 
 08002bd8 <HAL_DAC_ConvHalfCpltCallbackCh1>:
+
+// fill other half of buffer once DMA runs through it
 void HAL_DAC_ConvHalfCpltCallbackCh1(DAC_HandleTypeDef *hdac) {
  8002bd8:	b580      	push	{r7, lr}
  8002bda:	b082      	sub	sp, #8

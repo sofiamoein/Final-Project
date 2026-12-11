@@ -41,8 +41,8 @@
 #define LDR_DARK_OFF  3000   // above this = uncovered again
 //drum - end
 
-#define DSTABLE 7 // number of stable distance values to play a new note
-#define BUCKET_SIZE 40 // size, in mm, of distance buckets
+#define DSTABLE 8 // number of stable distance values to play a new note
+#define BUCKET_SIZE 60 // size, in mm, of distance buckets
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -277,14 +277,14 @@ int main(void)
   MX_TIM6_Init();
   MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
-  //sofia
-  // initialize accelerometer
+
+  // initialize peripherals and audio
+  // initialize accel in normal mode i.e. default
   uint8_t ctrl_reg1_a = 0x57;
   HAL_I2C_Mem_Write(&hi2c1, (0x19 << 1), 0x20, I2C_MEMADD_SIZE_8BIT, &ctrl_reg1_a, 1, HAL_MAX_DELAY);
-
-
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
-  // initialize what is necessities
+
+  // initialize TOF and audio
   initVL53L1X(TOF_ADD, 20);
   audioInit(); //  I wrote this ho ;)... Look at those sexy .c/.h files
 
@@ -314,6 +314,9 @@ int main(void)
 			  chordIdx = distance[0] / BUCKET_SIZE;
 		  }
 
+//		  lastIdx = chordIdx;
+//		  audio_playScaleIndex(chordIdx);
+
 		if (chordIdx != lastIdx) { // i.e. dont waste time running the same code for the same sound
 			lastIdx = chordIdx;
 			audio_playScaleIndex(chordIdx);
@@ -340,6 +343,7 @@ int main(void)
 	  }
 	  // This is for debugging purposes. Our Potentiometer was too noisy - it was a wiring issue, but keeping code here incase something breaks
 	  //printf("pot=%lu\r\n", HAL_ADC_GetValue(&hadc1));
+
 	  // default scale is CMaj
 	  //calculateChangeNote(&distance);
 

@@ -5,7 +5,7 @@
 extern DAC_HandleTypeDef hdac1;
 extern TIM_HandleTypeDef htim6;
 
-#define DACFS 32000	// DAC Update frequence, i.e. 32Mhz clock / ARR (1000) = 32000.
+#define DACFS 32000	// DAC Update frequency, i.e. 32Mhz clock / ARR (1000) = 32000.
 #define BUFLEN 256	// Length of DMA Buffer
 #define TABLELEN 4096	// Size of Big Boy Sin Table for values
 #define NVOICES 3	// How many voices (i.e. notes) we want to play at once
@@ -18,7 +18,7 @@ extern TIM_HandleTypeDef htim6;
 
 
 //found online
-// reorded in circle of 5ths
+// reordered in circle of 5ths
 static const float rootNotes[NUM_KEYS] = {
     261.63f, // C4
 	392.00f, // G4
@@ -167,10 +167,12 @@ void fillBuffer(uint32_t *dst, int n){
 			if (step[v] != 0) { // i.e. there is a voice there
 				phase[v] += (uint32_t)(step[v] * pitchMul); //sofia pitch mul
 				sum += table[phase[v] >> 20]; // 4096 entries, so can only use 12 bits
+				// i.e. phase is 32 bits, table has 12 bits worth of entries. take top 12 bits but dont
+				// lose phase positioning and accuracy.
 			}
 		}
 		// drum
-		if (dp < DRUM_LEN) sum += drumTable[dp++];        // ← add: drum on top of the notes
+		if (dp < DRUM_LEN) sum += drumTable[dp++];        //add drum on top of the notes
 		//drum - end
 		sum = (sum * volume)>>12; //scaling the sum by volume/4096.
 		int32_t out = 2048 + sum; // center of DAC is 2048
@@ -188,7 +190,6 @@ void setVolume(uint16_t potentiometer_Vol) {
     volume = potentiometer_Vol;
 }
 
-//sofia
 void setPitchMultiplier(float m) {
 	if (m < 0.5f) m = 0.5f;
 	if (m > 2.0f) m = 2.0f;
@@ -196,6 +197,8 @@ void setPitchMultiplier(float m) {
     pitchMul = m;
 
 }
+
+// fill other half of buffer once DMA runs through it
 void HAL_DAC_ConvHalfCpltCallbackCh1(DAC_HandleTypeDef *hdac) {
 	fillBuffer(&outBuffer[0], BUFLEN / 2);
 }
