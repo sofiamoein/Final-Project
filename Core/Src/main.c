@@ -68,6 +68,11 @@ uint8_t  btnHeld = 0;             // debounced state: 1 = held down
 uint32_t btnPressTime = 0;
 uint8_t  longFired = 0;
 
+uint8_t chords = 0; // 1 if chord mode is on, 0 if it is not
+uint8_t vibrato = 0; // 1 while the wrist is moving in vibrato mode
+uint32_t lastShake = 0; // the time when Z was last out of its resting range
+int8_t lastIdx = -2;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -80,6 +85,8 @@ static void MX_LPUART1_UART_Init(void);
 static void MX_TIM6_Init(void);
 static void MX_ADC1_Init(void);
 /* USER CODE BEGIN PFP */
+
+void vibrationAndChords(void);
 
 /* USER CODE END PFP */
 
@@ -165,7 +172,73 @@ static uint16_t readADC(uint32_t channel) {
 	return v;
 }
 
+void vibrationAndChords(void)
+{
+    // x axis (lab 3)
 
+
+    uint8_t xlow;
+    uint8_t xhigh;
+
+    HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x28, I2C_MEMADD_SIZE_8BIT, &xlow, 1, HAL_MAX_DELAY);
+    HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x29, I2C_MEMADD_SIZE_8BIT, &xhigh, 1, HAL_MAX_DELAY);
+    int16_t xraw = (int16_t)((xhigh << 8) | xlow);
+
+    // y axis (lab 3)
+    uint8_t ylow;
+    uint8_t yhigh;
+
+    HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x2A, I2C_MEMADD_SIZE_8BIT, &ylow, 1, HAL_MAX_DELAY);
+    HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x2B, I2C_MEMADD_SIZE_8BIT, &yhigh, 1, HAL_MAX_DELAY);
+    int16_t yraw = (int16_t)((yhigh << 8) | ylow);
+
+	// z axis
+	uint8_t zlow;
+	uint8_t zhigh;
+
+	HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x2C, I2C_MEMADD_SIZE_8BIT, &zlow, 1, HAL_MAX_DELAY);
+	HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x2D, I2C_MEMADD_SIZE_8BIT, &zhigh, 1, HAL_MAX_DELAY);
+	int16_t zraw = (int16_t)((zhigh << 8) | zlow);
+
+	float zconverted = zraw / 16384.0f;
+
+	//printf("Xraw: %d || Yraw: %d || Zraw: %d\n\r", xraw, yraw, zraw);
+
+    // 1. Is the hand shaking? (vibrato)
+    static float previousZ = 0.0f; // remember the previous z reading so we can compare it to the current one
+
+
+    float zChange = fabsf(zconverted - previousZ); // calculates how much the z reading has changed since the previous measurement
+    previousZ = zconverted; // saves current reading so it can be compared with the next reading
+
+    if (zChange > 0.20f) { // if it changes by this much, the wrist is moving
+        lastShake = HAL_GetTick();
+    }
+
+    if (HAL_GetTick() - lastShake < 20) { // if the above happened less than 300 ms ago, vibrato is on (necessary since the sensor passes through "rest" at every shake and this would turn the vibrato on and off constantly)
+        vibrato = 1;
+    } else {
+        vibrato = 0;
+    }
+
+    if (vibrato) {
+        setPitchMultiplier(1.0f + 0.25f * zconverted); //
+    } else {
+        setPitchMultiplier(1.0f);
+    }
+
+    // 2. Is the wrist bent up? (chords)
+
+    uint8_t wristUp = (xraw < -12000 || xraw > 12000); // this means the wrist is pointed up
+    uint8_t resting = (yraw > 12000 || yraw < -12000); // this means we are at resting position
+    if (wristUp) { // if the chord mode is off and the wrist is pointed up, start the timer
+        setAudioChordMode(1);
+    }
+    else if (resting) { // we are current in chord mode and the wrist has returned to resting position
+    	setAudioChordMode(0);
+    }
+
+}
 
 /* USER CODE END 0 */
 
@@ -218,7 +291,6 @@ int main(void)
   //printf("SYSCLK=%lu PCLK1=%lu ARR=%lu\r\n", HAL_RCC_GetSysClockFreq(), HAL_RCC_GetPCLK1Freq(), TIM6->ARR);
   setAudioChordMode(0);
 
-  int8_t lastIdx = -2;
   int16_t distance[DSTABLE];
   uint8_t dIdx = 0;
   uint8_t chordIdx = 0;
@@ -229,11 +301,6 @@ int main(void)
   uint16_t ldr = 0;
   //DRUM -END
 
-
-  //sofia
-  uint8_t chords = 0; // 1 if chord mode is on, 0 if it is not
-  uint8_t vibrato = 0; // 1 while the wrist is moving in vibrato mode
-  uint32_t lastShake = 0; // the time when Z was last out of its resting range
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -241,61 +308,8 @@ int main(void)
   while (1)
   {
 
-	  //sofia
-	  // x axis (lab 3)
-	  uint8_t xlow;
-	  uint8_t xhigh;
-
-	  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x28, I2C_MEMADD_SIZE_8BIT, &xlow, 1, 10);
-	  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x29, I2C_MEMADD_SIZE_8BIT, &xhigh, 1, 10);
-	  int16_t xraw = (int16_t)((xhigh << 8) | xlow);
-	  float xconverted = xraw / 16384.0f;
-
-	  // z axis (lab 3)
-	  uint8_t zlow;
-	  uint8_t zhigh;
-
-	  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x2C, I2C_MEMADD_SIZE_8BIT, &zlow, 1, 10);
-	  HAL_I2C_Mem_Read(&hi2c1, (0x19 << 1), 0x2D, I2C_MEMADD_SIZE_8BIT, &zhigh, 1, 10);
-	  int16_t zraw = (int16_t)((zhigh << 8) | zlow);
-	  float zconverted = zraw / 16384.0f;
-
-	  // 1. Is the wrist rolling?
-	  if (zconverted > 0.3f || zconverted < -0.5f) { // Z rests around -0.12 so if it is above 0.3 or below -0.5, it is well away from rest and the code saves the current time when this happens
-		  lastShake = HAL_GetTick(); // saves the time
-	  }
-	  if (HAL_GetTick() - lastShake < 300) { // if the above happened less than 300 ms ago, vibrato is on (necessary since the sensor passes through "rest" at every shake and this would turn the vibrato on and off constantly)
-		  vibrato = 1;
-	  } else {
-		  vibrato = 0;
-	  }
-
-	  // 2. Is the wrist bent up? (not during vibrato)
-	  if (vibrato == 0) {
-		  if (xconverted > 0.5f && chords == 0) { // X is around 0.02 at rest and 1.0 when bent up. 0.5 is the midpoint.
-			  chords = 1;
-			  setAudioChordMode(1);
-			  lastIdx = -2; // this tells the ToF
-		  }
-		  if (xconverted < 0.5f && chords == 1) {
-			  chords = 0;
-			  setAudioChordMode(0);
-			  lastIdx = -2;
-		  }
-	  }
-
-	  // 3. While rolling, the pitch follows the wrist
-	  if (vibrato == 1) {
-		  setPitchMultiplier(1.0f + 0.02f * zconverted);
-	  } else {
-		  setPitchMultiplier(1.0f);
-	  }
-	  //sofia ending
-
-
-
 	  if (getDistance(TOF_ADD, distance, &dIdx)) {
-
+		  vibrationAndChords();
 		  if (allSameBucket(distance)) {
 			  chordIdx = distance[0] / BUCKET_SIZE;
 		  }
